@@ -1,0 +1,51 @@
+# Full stack: ML model + Python backend + Java backend + Next.js portal.
+#   docker compose up --build
+# Then open http://localhost:3000  (portal)
+# Swagger for the model API:       http://localhost:8000/docs
+services:
+  ml-api:
+    build: ./ml-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data:ro
+    environment:
+      DATASET_PATH: /data/house_price_dataset.csv
+
+  python-backend:
+    build: ./python-backend
+    ports:
+      - "8001:8001"
+    environment:
+      ML_API_URL: http://ml-api:8000
+    depends_on:
+      ml-api:
+        condition: service_healthy
+
+  java-backend:
+    build: ./java-backend
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data:ro
+    environment:
+      ML_API_URL: http://ml-api:8000
+      DATASET_PATH: /data/house_price_dataset.csv
+    depends_on:
+      ml-api:
+        condition: service_healthy
+
+  portal:
+    build: ./portal
+    ports:
+      - "3000:3000"
+    environment:
+      # Server Components fetch through the compose network;
+      # browser code uses the localhost URLs baked in at build time.
+      PYTHON_API_INTERNAL_URL: http://python-backend:8001
+      JAVA_API_INTERNAL_URL: http://java-backend:8080
+    depends_on:
+      python-backend:
+        condition: service_healthy
+      java-backend:
+        condition: service_healthy
